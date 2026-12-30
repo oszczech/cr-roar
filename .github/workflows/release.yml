@@ -1,0 +1,191 @@
+name: Release
+
+# Manual release workflow (workflow_dispatch only so tag pushes do not fail when signing keys stay local).
+# Runs on GitHub Actions (ubuntu-latest) with Android SDK (platform 37.0) & JDK 17.
+#
+# Secrets:   CRROAR_KEYSTORE_BASE64, CRROAR_KEYSTORE_PASSWORD     (required: release signing key)
+#            CRROAR_KEY_ALIAS (optional, default: crroar), CRROAR_KEY_PASSWORD (optional, default: CRROAR_KEYSTORE_PASSWORD)
+# Variables: CRROAR_CERT_SHA256   (optional: expected signing-cert SHA-256; the build fails on any other key)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      dry: ${{ steps.version.outputs.dry }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00   # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c   # v5.0.2
+        with:
+          cache-disabled: true
+
+      - name: Verify Android SDK is available
+        run: |
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME:-}" ]; then
+            echo "::error::ANDROID_HOME is not set on this runner."
+            exit 1
+          fi
+          if { [ ! -d "$ANDROID_HOME/platforms/android-37" ] && [ ! -d "$ANDROID_HOME/platforms/android-37.0" ]; } || [ ! -d "$ANDROID_HOME/build-tools/37.0.0" ]; then
+            sdkmgr=""
+            for cand in "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager "$ANDROID_HOME"/tools/bin/sdkmanager; do
+              if [ -x "$cand" ]; then sdkmgr="$cand"; break; fi
+            done
+            if [ -z "$sdkmgr" ]; then
+              echo "::error::Android platform 37 (android-37 or android-37.0) / build-tools 37.0.0 not found and sdkmanager is unavailable."
+              exit 1
+            fi
+            (yes || true) | "$sdkmgr" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+            (yes || true) | "$sdkmgr" --sdk_root="$ANDROID_HOME" --install "platforms;android-37.0" "build-tools;37.0.0"
+          fi
+
+      - name: Check tag, version and changelog agree
+        id: version
+        working-directory: android
+        env:
+          DRY: ${{ github.event_name != 'push' }}
+        run: |
+          ./gradlew --no-daemon -q :CRROAR:printVersion | tee version.txt
+          name=$(sed -n 's/^versionName=//p' version.txt)
+          code=$(sed -n 's/^versionCode=//p' version.txt)
+          mkdir -p ../dist
+          if [ "$DRY" = "true" ]; then
+            echo "Dry run of $name (versionCode $code) from $GITHUB_REF_NAME: nothing is published." | tee -a "$GITHUB_STEP_SUMMARY"
+            { echo "name=$name"; echo "prerelease=true"; echo "dry=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$name" != "$tag" ]; then
+            echo "::error::Gradle builds this commit as '$name' but the tag is '$GITHUB_REF_NAME'"
+            exit 1
+          fi
+          python3 ../.github/scripts/changelog.py "$name" > ../dist/release-notes.md
+          case "$name" in *-*) pre=true ;; *) pre=false ;; esac
+          { echo "name=$name"; echo "prerelease=$pre"; echo "dry=false"; } >> "$GITHUB_OUTPUT"
+
+      # Run unit tests and lint WITHOUT signing secrets in the environment.
+      - name: Run unit tests and lint
+        working-directory: android
+        run: ./gradlew --no-daemon :CRROAR:testDebugUnitTest :CRROAR:lintDebug
+
+      # Decode the keystore only inside the final release assembly step and wipe it in an EXIT trap.
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CRROAR_KEYSTORE_BASE64 }}
+          CRROAR_KEYSTORE_PASSWORD: ${{ secrets.CRROAR_KEYSTORE_PASSWORD }}
+          RAW_KEY_ALIAS: ${{ secrets.CRROAR_KEY_ALIAS }}
+          RAW_KEY_PASSWORD: ${{ secrets.CRROAR_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$CRROAR_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets CRROAR_KEYSTORE_BASE64 and CRROAR_KEYSTORE_PASSWORD are required"
+            exit 1
+          fi
+          KEYSTORE_FILE="$(mktemp "$RUNNER_TEMP/release.XXXXXX.jks")"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$KEYSTORE_FILE"
+          CRROAR_KEYSTORE="$KEYSTORE_FILE" \
+            CRROAR_KEY_ALIAS="${RAW_KEY_ALIAS:-crroar}" \
+            CRROAR_KEY_PASSWORD="${RAW_KEY_PASSWORD:-$CRROAR_KEYSTORE_PASSWORD}" \
+            ./gradlew --no-daemon :CRROAR:assembleRelease
+
+      - name: Verify signature and collect files
+        env:
+          EXPECTED_CERT: ${{ vars.CRROAR_CERT_SHA256 }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          apksigner=""
+          if [ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ]; then
+            apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          else
+            for cand in "$ANDROID_HOME"/build-tools/*/apksigner; do
+              if [ -x "$cand" ]; then apksigner="$cand"; fi
+            done
+          fi
+          if [ -z "$apksigner" ]; then echo "::error::apksigner not found under $ANDROID_HOME/build-tools"; exit 1; fi
+          apk=android/CRROAR/build/outputs/apk/release/CRROAR-release.apk
+          "$apksigner" verify --print-certs "$apk" | tee apk-certs.txt
+          apk_cert=$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-f]{64}' apk-certs.txt | awk '{print $NF}')
+          if [ -z "$apk_cert" ]; then echo "::error::Could not read the APK signing certificate"; exit 1; fi
+          echo "Signing certificate SHA-256: \`$apk_cert\`" >> "$GITHUB_STEP_SUMMARY"
+          expected=$(echo "$EXPECTED_CERT" | tr 'A-F' 'a-f' | tr -d ': ')
+          if [ -n "$expected" ] && [ "$apk_cert" != "$expected" ]; then
+            echo "::error::Signed with $apk_cert, expected $EXPECTED_CERT"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$apk" "dist/CR-ROAR-$NAME.apk"
+          (cd dist && sha256sum "CR-ROAR-$NAME.apk" > "CR-ROAR-$NAME.apk.sha256")
+
+      - name: Keep the files with the run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: CR-ROAR-${{ steps.version.outputs.name }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.dry == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ needs.build.outputs.name }}
+      PRERELEASE: ${{ needs.build.outputs.prerelease }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: CR-ROAR-${{ needs.build.outputs.name }}
+          path: dist
+
+      - name: Create GitHub release and upload APK + SHA-256
+        run: |
+          tag="v$NAME"
+          for f in "dist/CR-ROAR-$NAME.apk" "dist/CR-ROAR-$NAME.apk.sha256"; do
+            if [ ! -s "$f" ]; then
+              echo "::error::Release artifact $f is missing or empty"
+              exit 1
+            fi
+          done
+          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+            gh release edit "$tag" --repo "$REPO" \
+              --title "CR-ROAR $NAME" \
+              --notes-file dist/release-notes.md \
+              --prerelease="$PRERELEASE"
+            gh release upload "$tag" --repo "$REPO" --clobber \
+              "dist/CR-ROAR-$NAME.apk" "dist/CR-ROAR-$NAME.apk.sha256"
+          else
+            extra=()
+            if [ "$PRERELEASE" = "true" ]; then extra+=(--prerelease); fi
+            gh release create "$tag" --repo "$REPO" \
+              --title "CR-ROAR $NAME" \
+              --notes-file dist/release-notes.md \
+              "${extra[@]}" \
+              "dist/CR-ROAR-$NAME.apk" "dist/CR-ROAR-$NAME.apk.sha256"
+          fi

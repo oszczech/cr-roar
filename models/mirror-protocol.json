@@ -1,0 +1,532 @@
+{
+ "_doc": [
+  "Mirror JSON-RPC 2.0 wire-protocol tables (over the local WebRTC data channel): state key names, scan parameter",
+  "enums, button/status codes, notification IDs, and dialog IDs mapped to original CR-ROAR English labels.",
+  "Bundled as assets/mirror-protocol.json for the Mirror viewer UI. Per-scanner supported scan options are sent",
+  "live by the desktop app (SupportedScanConfig) and summarized in models/scanners.json (scan_options)."
+ ],
+ "methods": {
+  "phone_to_pc": {
+   "init": "request {DicDatas:{CustomModelTextureSize:[w,h]}, Version, Platform:2, ScannerPid, Uid}",
+   "heartbeat": "notification, no params",
+   "stream.quality": "{TextureType, ScaleFactor (scale-down factor, must be >= 1), FrameRate, QualityFactor}",
+   "scanCreate": "no params; creates a new scan with current settings; ignored while a modal dialog is open on the PC",
+   "scanStart": "no params; start, or resume when paused",
+   "pauseScan": "no params",
+   "stopScan": "no params (finish)",
+   "clearScan": "no params (discard)",
+   "scan.setParams": "{DicDatas:{<scan_params key>: value, ...}}, any subset; applied when ScanParamsModifyRange is All",
+   "rgb.fillLight": "[bool]",
+   "rgb.switchAutoMode": "[bool]",
+   "rgb.expChange": "[number]",
+   "ir.switchAutoMode": "[bool]",
+   "ir.expSwitchAutoMode": "[bool]",
+   "ir.laserSwitchAutoMode": "[bool]",
+   "ir.expChange": "[number]",
+   "ir.laserChange": "[number]",
+   "ir.expAndLaserChange": "[number]",
+   "camera.zoom": "[number]",
+   "dialog.buttonClick": "{DialogId, ButtonType}"
+  },
+  "pc_to_phone": {
+   "initResult": "response to init",
+   "trackInfo": "{TrackID, TextureType}",
+   "stateSync": "{DicDatas:{<state key name>: value, ...}}",
+   "notification": "{NotificationType, ContentType, LevelType, IsVisible}",
+   "dialog": "{DialogId, TitleType, TitleArgs, ContentType, ContentArgs, HasLeftButton, HasMiddleButton, HasRightButton, LeftButtonTextType, MiddleButtonTextType, RightButtonTextType, IsVisible, ClickedButtonType}",
+   "loading": "{IsVisible}",
+   "progress": "{IsVisible, Progress}",
+   "scan.paramsSync": "{DicDatas:{<param name>:{UIState (1=editable,2=locked,3=hidden), ValueType, Value, Options, Range, Constraint}, ...}}"
+  }
+ },
+ "state_keys": {
+  "1": "DeviceStatus",
+  "2": "DeviceName",
+  "3": "ScannerFirmwareVersion",
+  "4": "IsWifiConnection",
+  "5": "BatteryValue",
+  "6": "DeviceSoundMute",
+  "101": "ScanStatus",
+  "102": "ScanStatusResult",
+  "103": "ScanParams",
+  "104": "IrLaserMin",
+  "105": "IrLaserMax",
+  "106": "IrLaserValue",
+  "107": "IrExpMin",
+  "108": "IrExpMax",
+  "109": "IrExpValue",
+  "110": "IrAutoMode",
+  "111": "IrExpAutoMode",
+  "112": "IrLaserAutoMode",
+  "113": "RgbRenderSupport",
+  "114": "RgbExpMin",
+  "115": "RgbExpMax",
+  "116": "RgbExpValue",
+  "117": "RgbAutoMode",
+  "118": "RgbFillLightSupport",
+  "119": "RgbFillLightOn",
+  "120": "FrameId",
+  "121": "PointCount",
+  "122": "MarkerCount",
+  "123": "FrameRate",
+  "124": "Temperature",
+  "125": "FreeMemory",
+  "126": "StreamBitRate",
+  "127": "DistanceAdvice",
+  "128": "AppliedScanParams",
+  "129": "SupportedScanConfig",
+  "130": "IrExpAndLaserMin",
+  "131": "IrExpAndLaserMax",
+  "132": "IrExpAndLaserValue",
+  "133": "IrRenderVisible",
+  "134": "RgbRenderVisible",
+  "135": "ScanParamsModifyRange",
+  "136": "CameraZoomMin",
+  "137": "CameraZoomMax",
+  "138": "CameraZoomValue",
+  "139": "CameraZoomSupport",
+  "140": "ScanButtonStatus",
+  "141": "ScanCountdownValue",
+  "142": "IrLaserVisible",
+  "201": "StateMachineState"
+ },
+ "main_state": {
+  "1": "HomeState",
+  "2": "ScanFusionState",
+  "3": "CalibrationState"
+ },
+ "sub_state": {
+  "1": "ScanFusionIdelState",
+  "2": "ScanState"
+ },
+ "scan_status": {
+  "0": "Uncreate",
+  "1": "Created",
+  "2": "Previewing",
+  "3": "Scanning",
+  "4": "Paused",
+  "5": "Stopped"
+ },
+ "texture_type": {
+  "1": "RGB",
+  "2": "IR",
+  "4": "Model",
+  "-1": "All"
+ },
+ "button_type": {
+  "1": "Start",
+  "2": "Pause",
+  "3": "Stop",
+  "4": "Clear",
+  "5": "Create"
+ },
+ "button_state": {
+  "1": "Show",
+  "2": "Hide",
+  "3": "Disable"
+ },
+ "scan_params_modify_range": {
+  "0": "None",
+  "1": "All"
+ },
+ "scan_params": {
+  "1": {
+   "name": "TextureMode",
+   "values": {
+    "0": "Color texture",
+    "1": "No color"
+   }
+  },
+  "2": {
+   "name": "FrameRate",
+   "values": {
+    "0": "Auto",
+    "1": "Standard",
+    "2": "Balanced",
+    "3": "Fast"
+   }
+  },
+  "3": {
+   "name": "Projection",
+   "values": {
+    "0": "Infrared",
+    "1": "Blue Laser"
+   },
+   "supported_config_key": {
+    "0": "infrared",
+    "1": "blue_light"
+   },
+   "tips": {
+    "0": "Structured-light infrared scanning with geometry or color texture tracking. Best for faces, bodies, and larger objects.",
+    "1": "High-accuracy blue laser line scanning. Handles dark or glossy surfaces and fine mechanical detail."
+   }
+  },
+  "4": {
+   "name": "ScanMode",
+   "values": {
+    "0": "Face",
+    "1": "Small",
+    "2": "Medium",
+    "3": "Large",
+    "4": "Body"
+   },
+   "supported_config_key": {
+    "0": "face",
+    "1": "obj_small",
+    "2": "obj_medium",
+    "3": "obj_big",
+    "4": "human"
+   },
+   "tips": {
+    "0": "Optimized for close-range face capture; switch to Body mode to include hair.",
+    "1": "Small objects (~150 to 250 mm).",
+    "2": "Medium objects (~250 to 500 mm).",
+    "3": "Large objects or scenes (~500 to 2000 mm).",
+    "4": "Full-body capture, including hair without spray."
+   }
+  },
+  "5": {
+   "name": "Accuracy",
+   "values": {
+    "0": "Fast",
+    "1": "High"
+   },
+   "tips": {
+    "0": "Prioritizes faster capture with lower geometric detail.",
+    "1": "Prioritizes finer geometric detail at a lower frame rate."
+   }
+  },
+  "6": {
+   "name": "FuseMode",
+   "values": {
+    "0": "Geometry",
+    "1": "Texture",
+    "2": "Marker",
+    "3": "Markerless"
+   },
+   "supported_config_key": {
+    "0": "geo",
+    "1": "rgbd",
+    "2": "marker",
+    "3": "markerless"
+   },
+   "tips": {
+    "0": "Tracks 3D surface shape. Smooth or featureless parts may lose tracking unless markers or texture are added.",
+    "2": "Tracks matte dot markers placed irregularly across the surface (6 mm+ for large scans, 3 mm+ for small/medium)."
+   }
+  },
+  "7": {
+   "name": "ScanFov",
+   "values": {
+    "0": "Normal",
+    "1": "Wide"
+   },
+   "tips": {
+    "0": "Narrower field of view for higher accuracy and fine features.",
+    "1": "Wider field of view for faster coverage of large subjects."
+   }
+  },
+  "8": {
+   "name": "VoxelSize",
+   "type": "float"
+  },
+  "9": {
+   "name": "LightType",
+   "values": {
+    "0": "Parallel lines",
+    "1": "Cross lines",
+    "2": "Single line"
+   }
+  },
+  "10": {
+   "name": "ScanType",
+   "values": {
+    "0": "Point cloud",
+    "1": "Fine detail",
+    "2": "Marker frame"
+   }
+  },
+  "11": {
+   "name": "DetailVoxelSize",
+   "type": "float"
+  },
+  "12": {
+   "name": "ObjectMaterial",
+   "label": "Surface Type",
+   "values": {
+    "0": "Standard",
+    "1": "Dark",
+    "2": "Light",
+    "3": "Reflective"
+   }
+  },
+  "101": {
+   "name": "PlaneRemove",
+   "label": "Exclude flat base",
+   "type": "bool"
+  }
+ },
+ "notification_type": {
+  "1": "Normal",
+  "2": "Persistent",
+  "3": "Operation"
+ },
+ "notification_level": {
+  "1": "Info",
+  "2": "Warning",
+  "3": "Error",
+  "4": "Success"
+ },
+ "notification_content": {
+  "1": {
+   "name": "TrackingLostReturnArea",
+   "text": "Tracking lost. Move back over an already-scanned area."
+  },
+  "2": {
+   "name": "InsufficientPoints",
+   "text": "Too few surface points detected. Adjust IR exposure, laser power, or distance."
+  },
+  "3": {
+   "name": "MarkersNotEnough_6",
+   "text": "Need at least 6 visible markers."
+  },
+  "4": {
+   "name": "MarkersNotEnough_4",
+   "text": "Need at least 4 visible markers."
+  },
+  "5": {
+   "name": "ScanModelTurnsBlue",
+   "text": "Keep scanning until the surface coverage turns blue."
+  },
+  "6": {
+   "name": "ScanModelTurnsGreen",
+   "text": "Keep scanning until the surface coverage turns green."
+  },
+  "7": {
+   "name": "ServerIsOperatingPleaseCheck",
+   "text": "The PC app is busy with another action. Check Creality Scan on your PC."
+  },
+  "8": {
+   "name": "IrImageTooDarkPleaseIncreaseExposure",
+   "text": "IR preview is too dark. Raise exposure or laser brightness."
+  },
+  "9": {
+   "name": "IrImageTooBrightPleaseDecreaseExposure",
+   "text": "IR preview is overexposed. Lower exposure or laser intensity."
+  },
+  "10": {
+   "name": "FaceOrBodyScanTips",
+   "text": "Aim at the subject to begin scanning."
+  },
+  "11": {
+   "name": "ManualAdjustTips",
+   "text": "Manual exposure"
+  },
+  "12": {
+   "name": "AutoAdjustTips",
+   "text": "Auto exposure"
+  },
+  "1001": {
+   "name": "BeforePreview",
+   "text": "Choose scan settings and start preview when ready."
+  },
+  "1002": {
+   "name": "Preview",
+   "text": "Preview active. Press Start to record."
+  },
+  "1003": {
+   "name": "Pause",
+   "text": "Paused"
+  }
+ },
+ "dialog_message_type": {
+  "1": "Show",
+  "2": "Hide",
+  "3": "ButtonClick"
+ },
+ "dialog_button": {
+  "1": "Left",
+  "2": "Middle",
+  "3": "Right"
+ },
+ "dialog_title": {
+  "1": {
+   "name": "InvalidScan",
+   "text": "Not enough scan data captured yet. Keep scanning before finishing."
+  },
+  "2": {
+   "name": "ScanningAddNewScan",
+   "text": "Finish the current scan and start a new one?"
+  },
+  "3": {
+   "name": "MarkerFrameworkOptFailed",
+   "text": "Not enough marker frame data captured yet. Keep scanning."
+  },
+  "4": {
+   "name": "ChangeMarkerToFuseScan",
+   "text": "Marker capture complete. Switch to point-cloud scanning?"
+  },
+  "5": {
+   "name": "MaxFramesReached",
+   "text": "Maximum frame count reached. Finish the scan to save your data."
+  },
+  "6": {
+   "name": "ClearAndScanMarker",
+   "text": "This will permanently discard the current scan data."
+  },
+  "7": {
+   "name": "ApplyDetailScan",
+   "text": "Replace the selected region with a local high-detail pass? <br>Resolution: {0} mm"
+  },
+  "8": {
+   "name": "DeleteSelectScan",
+   "text": "Permanently delete the selected scan data?"
+  },
+  "9": {
+   "name": "ExitPlaneRemoveEditMode",
+   "text": "Leave clipping-plane editing without applying changes?"
+  },
+  "10": {
+   "name": "BatteryLowPleaseChargeBeforeScan",
+   "text": "Scanner battery is below {0}. Charge or connect external power before scanning."
+  },
+  "11": {
+   "name": "RemoveFilterOnLaserModeTips",
+   "text": "Remove the infrared optical filter before scanning in Blue Laser mode."
+  },
+  "12": {
+   "name": "BatteryLowPleaseChargeBeforeCalibration",
+   "text": "Scanner battery is below {0}. Charge the battery before calibrating."
+  },
+  "13": {
+   "name": "BatteryLowDuringScanPleaseChargeOrSaveProgress",
+   "text": "Scanner battery dropped below {0} and scanning paused. Connect power to resume, or save your scan now."
+  },
+  "14": {
+   "name": "BatteryLowFillLightNotAllowed",
+   "text": "Battery is too low to enable the fill light."
+  },
+  "15": {
+   "name": "BatteryLowFillLightAutoClosed",
+   "text": "Battery is below {0}. Fill light was switched off automatically until power is connected."
+  },
+  "16": {
+   "name": "WearFilterOnInfraredModeUnderStrongLightEnvironmentTips",
+   "text": "Attach the optical filter when scanning with infrared under bright ambient light."
+  },
+  "17": {
+   "name": "ExitScanToProcessNotice",
+   "text": "Finish scanning and proceed?"
+  },
+  "1001": {
+   "name": "PreviewFailed",
+   "text": "Could not start scanner preview."
+  },
+  "1002": {
+   "name": "DeviceInconsistent",
+   "text": "A different scanner connected. Finish or discard the current scan before starting a new one."
+  },
+  "1003": {
+   "name": "DeviceBusy",
+   "text": "The scanner is currently busy."
+  },
+  "1004": {
+   "name": "OutOfHardDisk",
+   "text": "Low disk space on the PC. Free up storage and try again."
+  },
+  "1005": {
+   "name": "OutOfMemory",
+   "text": "The PC is out of memory. Close other apps and try again."
+  },
+  "1006": {
+   "name": "PreviewFailedPleaseRestartSoftware",
+   "text": "Scanner preview failed. Restart the desktop software and try again."
+  },
+  "2001": {
+   "name": "ScanningFailed",
+   "text": "Scanning was interrupted. Exit and restart the scan."
+  },
+  "2002": {
+   "name": "ScanReachedMemLimit",
+   "text": "PC memory limit reached. Finish the scan to save your progress."
+  },
+  "2003": {
+   "name": "ScanDiskSpaceNotEnough",
+   "text": "PC disk space is too low to continue. Finish the scan and free storage."
+  },
+  "2004": {
+   "name": "ScanDiskWriteError",
+   "text": "Failed to write scan data to disk on the PC. Check available storage."
+  },
+  "3001": {
+   "name": "WearFilter",
+   "text": "Bright ambient light detected. Attach the optical filter before scanning."
+  },
+  "3002": {
+   "name": "RemoveFilter",
+   "text": "Confirm the optical filter has been removed before continuing."
+  },
+  "4002": {
+   "name": "CancelEditNotice",
+   "text": "Discard unsaved edits and start a new scan?"
+  },
+  "5001": {
+   "name": "AppVersionOutdated",
+   "text": "The desktop app expects a newer Mirror protocol version. Update CR-ROAR to match."
+  }
+ },
+ "dialog_content": {
+  "3001": {
+   "name": "WearFilter",
+   "text": "Bright ambient light detected. Attach the optical filter before scanning."
+  },
+  "3002": {
+   "name": "RemoveFilter",
+   "text": "Confirm the optical filter has been removed before continuing."
+  }
+ },
+ "dialog_button_text": {
+  "1": {
+   "name": "Confirm",
+   "text": "OK"
+  },
+  "2": {
+   "name": "Cancel",
+   "text": "Cancel"
+  },
+  "3": {
+   "name": "KeepMarkers",
+   "text": "Keep Markers"
+  },
+  "4": {
+   "name": "ClearAll",
+   "text": "Clear All"
+  },
+  "5": {
+   "name": "DontShow",
+   "text": "Don't show again"
+  },
+  "6": {
+   "name": "SaveAndExit",
+   "text": "Save & Exit"
+  }
+ },
+ "device_pid": {
+  "0": "UNKNOWN",
+  "1692": "SCANNER_FERRET",
+  "1697": "WIFI_BRIDGE",
+  "1704": "SCANNER_RAPTOR",
+  "1754": "SCANNER_OTTER",
+  "3072": "SCANNER_RAPTORX",
+  "3073": "SCAN_BRIDGE",
+  "3075": "SCANNER_RAPTORPRO",
+  "3089": "SCANNER_RAPTORPROMAX",
+  "3076": "SCANNER_OTTER_LITE",
+  "3077": "SCANNER_SERMOON_X1",
+  "3078": "SCANNER_SERMOON_S1",
+  "3080": "SCANNER_SERMOON_P1",
+  "3079": "LITE_BRIDGE",
+  "3081": "SCANNER_OTTER_LITE_BASIC",
+  "3083": "SCANNER_RAPTOR_PIKA"
+ }
+}

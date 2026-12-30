@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All builds enforce HTTPS for HTTP/WebView requests (replaces android:usesCleartextTraffic,
+     which is deprecated/ignored on targetSdk 37). Raw TCP/UDP bridge sockets are unaffected. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

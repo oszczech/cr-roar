@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "_doc": [
+    "Per-scanner-model configuration table for the Android bridge (ScannerModel.java; bundled as assets/scanners.json).",
+    "See README.md for adding or overriding a model.",
+    "Keys under 'models' are the scanner's USB PID (VID 0x2BC5).",
+    "A model entry is merged over 'defaults' (objects merge key by key, lists and values replace).",
+    "'inherit': '<pid>' merges another model first. A local override file (files/scanners.json in the app's",
+    "private dir) is merged over this whole document.",
+    "interfaces: USB interface number of the UVC VideoControl interface that carries each stream,",
+    "or [vc, n] for its n-th VideoStreaming interface (two streams on one VC), or 'auto' to infer from interface",
+    "names using auto_interfaces. V4L2 fourccs are 4 chars, space padded.",
+    "status: verified (tested end to end on hardware) | partial | unverified (community profile, untested in CR-ROAR)",
+    "| unsupported (standalone wireless scanner not served by a USB bridge) | unknown."
+  ],
+
+  "stream_ports": {"ir": 8556, "ir_l": 8556, "ir_r": 8557, "depth": 8554, "color": 8888},
+  "imu_port": 8900,
+
+  "formats": {
+    "GREY": {"ob": "Y8  ", "rtp": "OB_FMT_Y8",    "suffix": "y8",   "fc1": true},
+    "Y10 ": {"ob": "Y10 ", "rtp": "OB_FMT_Y10",   "suffix": "y10",  "fc1": true},
+    "Y14 ": {"ob": "Y14 ", "rtp": "OB_FMT_Y14",   "suffix": "y14",  "fc1": true},
+    "Y16 ": {"ob": "Y16 ", "rtp": "OB_FMT_Y16",   "suffix": "y16",  "fc1": false,
+             "_note": "Omitted from the 0xFC1 profile table to match standard bridge advertisements"},
+    "MJPG": {"ob": "MJPG", "rtp": "OB_FMT_MJPEG", "suffix": "mjpg", "fc1": true},
+    "RLE ": {"ob": "RLE ", "rtp": "OB_FMT_RLE",   "suffix": "rle",  "fc1": true,
+             "_note": "8x8 block-variance RLE (RleCodec.java), synthesized from Y8 IR by the bridge (ir_synth)"}
+  },
+
+  "auto_interfaces": [
+    {"match": "ir[_\\s-]*left|\\bir_l\\b",  "streams": ["ir_l", "ir"]},
+    {"match": "ir[_\\s-]*right|\\bir_r\\b", "streams": ["ir_r"]},
+    {"match": "depth",                      "streams": ["depth"]},
+    {"match": "\\bir\\b|infrared",          "streams": ["ir"]},
+    {"match": "rgb|colou?r",                "streams": ["color"]}
+  ],
+
+  "defaults": {
+    "name": "Unknown Orbbec scanner",
+    "status": "unknown",
+    "product_model": null,
+    "interfaces": "auto",
+    "fc1_order": ["ir_l", "ir_r", "color", "ir", "depth"],
+    "advertise": {"ir": ["GREY"], "color": ["MJPG"], "depth": ["Y14 ", "Y10 ", "GREY"]},
+    "ir_synth": ["MJPG"],
+    "ir_synth_min_fw": {},
+    "ir_pre_stream_props": [[112, 1], [18, 1]],
+    "ir_light_types": {},
+    "ir_jpeg_quality": 98,
+    "rle": {"params": [100, 60, 6, 15, 15], "pad_to": 1500},
+    "imu": {
+      "present": true,
+      "hid_interface": null,
+      "accel_profiles": [[2, 8], [1, 8], [3, 8], [4, 8], [2, 7], [1, 7], [3, 7], [4, 7]],
+      "gyro_profiles": [[8, 8], [7, 8], [6, 8], [8, 7], [7, 7], [6, 7]]
+    },
+    "extra_opcodes": [],
+    "extra_writes": [],
+    "external_power": false,
+    "notes": ""
+  },
+
+  "models": {
+    "0x06DA": {
+      "name": "CR-Scan Otter",
+      "status": "verified",
+      "product_model": "CR-Scan Otter",
+      "interfaces": {"ir": 2, "ir_l": 2, "ir_r": 0, "depth": 0, "color": 4},
+      "fc1_order": ["ir_l", "ir_r", "color", "ir"],
+      "advertise": {"ir": ["GREY"], "color": ["MJPG"], "depth": []},
+      "ir_synth": ["MJPG"],
+      "ir_pre_stream_props": [[112, 1], [18, 1]],
+      "ir_jpeg_quality": 98,
+      "imu": {"present": true, "hid_interface": 6},
+      "bridge_fps": 15,
+      "scan_options": {"projection": ["infrared"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["fast", "high"]},
+      "creality_scan_config": {"blue_light": {"support": false}, "infrared": {"face": {"fuse_modes": {"geo": {"accuracy": [true, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [true, true], "fov": [true, false], "support": true}}, "support": true}, "human": {"fuse_modes": {"geo": {"accuracy": [true, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [true, true], "fov": [true, false], "support": true}}, "support": true}, "obj_big": {"fuse_modes": {"geo": {"accuracy": [true, true], "fov": [true, false], "support": true}, "marker": {"accuracy": [false, true], "fov": [true, false], "support": true}, "markerless": {"support": false}, "rgbd": {"accuracy": [true, true], "fov": [true, false], "support": true}}, "support": true}, "obj_medium": {"fuse_modes": {"geo": {"accuracy": [true, true], "fov": [true, false], "support": true}, "marker": {"accuracy": [false, true], "fov": [true, false], "support": true}, "markerless": {"support": false}, "rgbd": {"accuracy": [true, true], "fov": [true, false], "support": true}}, "support": true}, "obj_small": {"fuse_modes": {"geo": {"accuracy": [true, true], "fov": [true, false], "support": true}, "marker": {"accuracy": [false, true], "fov": [true, false], "support": true}, "markerless": {"support": false}, "rgbd": {"accuracy": [true, true], "fov": [true, false], "support": true}}, "support": true}, "ref_rod": false, "remove_plane": true, "remove_turntable": true, "scan_type": [true, false, true], "support": true, "texture": [true, false]}, "pid": 1754},
+      "notes": "VC 2 carries IR/IR_LEFT, VC 0 carries Depth/IR_RIGHT, VC 4 carries RGB, HID 6 carries 248-byte IMU reports."
+    },
+
+    "0x0C04": {
+      "inherit": "0x06DA",
+      "name": "CR-Scan Otter Lite",
+      "status": "unverified",
+      "product_model": null,
+      "notes": "Inherits the Otter USB interface layout and stream mapping."
+    },
+    "0x0C09": {
+      "inherit": "0x06DA",
+      "name": "CR-Scan Otter Lite Basic",
+      "status": "unverified",
+      "product_model": null,
+      "notes": "Inherits the Otter USB interface layout and stream mapping."
+    },
+
+    "0x06A8": {
+      "name": "CR-Scan Raptor",
+      "status": "unverified",
+      "interfaces": {"ir": 2, "ir_l": 2, "ir_r": 0, "depth": 0, "color": 4},
+      "fc1_order": ["ir_l", "ir_r", "color", "ir", "depth"],
+      "advertise": {"ir": ["GREY"], "color": ["MJPG"], "depth": ["Y14 "]},
+      "ir_synth": ["MJPG", "RLE"],
+      "ir_synth_min_fw": {"RLE": 10107},
+      "ir_light_types": {"0xFF": 0, "0xA2": 1, "0xB1": 2, "0xB2": 3, "0xB4": 4},
+      "pts_timestamps": true,
+      "ir_jpeg_quality": 94,
+      "ir_jpeg_quality_binned": 97,
+      "imu": {"hid_interface": 6},
+      "external_power": true,
+      "bridge_fps": {"1920x1200": 30, "1280x800": 20, "960x600": 20},
+      "fps_cap": {"1920x1200": 50, "1280x800": 30, "960x600": 30},
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel"], "fov": ["normal"]},
+      "notes": "USB interfaces: VC 2 IR/IR_LEFT, VC 0 Depth/IR_RIGHT (GREY/MJPG up to 1920x1200, Y14 depth), VC 4 RGB up to 1280x800, HID 6 IMU. Payload headers carry 1 us hardware UVC PTS timestamps (pts_timestamps=true keeps stereo IR and color aligned in Infrared mode, with arrival-time fallback). ir_jpeg_quality=94 (1280x800) and ir_jpeg_quality_binned=97 (960x600) preserve faint structured-light speckles over Wi-Fi. Props 0xC5/0xC6 select the IR frame light-type filter (0xFFFF = all) keyed by the first UVC SCR byte. Bridge synthesizes MJPG and RLE copies from Y8 IR (RLE gated on fw >= 1.1.7 / 10107 for base Raptor). Per-resolution bridge_fps and fps_cap provide default Wi-Fi ceilings while live 0xFC3 effective profiles cap active modes dynamically."
+    },
+    "0x0C00": {
+      "inherit": "0x06A8",
+      "name": "CR-Scan Raptor X",
+      "ir_synth_min_fw": {"RLE": 0},
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross"], "fov": ["normal"]},
+      "notes": "Inherits 0x06A8 Raptor settings (interfaces, PTS timestamps, IR JPEG quality, external power, light types, rates) with RLE enabled from fw 1.0.x."
+    },
+    "0x0C03": {
+      "inherit": "0x06A8",
+      "name": "CR-Scan Raptor Pro",
+      "ir_synth_min_fw": {"RLE": 0},
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross"], "fov": ["normal"]},
+      "notes": "Inherits 0x06A8 Raptor settings (interfaces, PTS timestamps, IR JPEG quality, external power, light types, rates) with RLE enabled from fw 1.0.x."
+    },
+    "0x0C11": {
+      "inherit": "0x06A8",
+      "name": "CR-Scan Raptor Pro Max",
+      "status": "verified",
+      "pts_timestamps": true,
+      "ir_pre_stream_props": [],
+      "ir_jpeg_quality": 94,
+      "ir_jpeg_quality_binned": 97,
+      "ir_synth_min_fw": {"RLE": 0},
+      "bridge_fps": {"1920x1200": 30, "1520x1200": 30, "1320x1040": 30, "1280x800": 20, "960x600": 20},
+      "fps_cap": {"1920x1200": 50, "1520x1200": 60, "1320x1040": 60, "1280x800": 30, "960x600": 30},
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross"], "fov": ["normal"]},
+      "creality_scan_config": {"blue_light": {"fov": [true, false], "fuse_modes": [false, false, true, true], "light_type": [true, true, false], "ref_rod": false, "remove_plane": true, "remove_turntable": false, "scan_type": [true, true, true], "support": true, "texture": [true, true], "voxel_size": {"default": "0.15", "max": "2.00", "min": "0.10"}}, "infrared": {"face": {"fuse_modes": {"geo": {"accuracy": [false, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [false, true], "fov": [true, false], "support": true}}, "support": true}, "human": {"fuse_modes": {"geo": {"accuracy": [false, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [false, true], "fov": [true, false], "support": true}}, "support": true}, "obj_big": {"fuse_modes": {"geo": {"accuracy": [false, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [false, true], "fov": [true, false], "support": true}}, "support": true}, "obj_medium": {"fuse_modes": {"geo": {"accuracy": [false, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [false, true], "fov": [true, false], "support": true}}, "support": true}, "obj_small": {"fuse_modes": {"geo": {"accuracy": [false, true], "fov": [true, false], "support": true}, "marker": {"support": false}, "markerless": {"support": false}, "rgbd": {"accuracy": [false, true], "fov": [true, false], "support": true}}, "support": true}, "ref_rod": false, "remove_plane": true, "remove_turntable": true, "scan_type": [true, false, false], "support": true, "texture": [true, false]}, "pid": 3089},
+      "notes": "Hardware-verified end-to-end (fw 1.5.9, MX6600, Creality Scan 4.3.5, Pixel 9 / GrapheneOS Android 17): VC 0 Depth/IR_R, VC 2 IR/IR_L, VC 4 RGB, HID 6 IMU; SCR tags 0xB1/0xB2/0xB4 (Laser Lines Scan, 1920x1200@40 RLE) and 0xA2 (Chip Scale Speckle Scan 1280x800@20 & Sensor Binned Speckle Scan 960x600@20 MJPG + Color@20). VS1, VS3, and VS5 share one 1 us hardware UVC PTS clock (IR_L/IR_R PTS match to 0 us) keeping stereo frames inside the 25 ms Infrared sync window. ir_jpeg_quality=94 (1280x800) and ir_jpeg_quality_binned=97 (960x600) preserve faint 850 nm structured-light speckle dots with symmetric IrGate backoff if Wi-Fi saturates. ir_pre_stream_props=[]: firmware rejects 0x70/0x12 with status 2. Observed 0xFC3 ceilings: Laser Lines IR 1920x1200<=50, 1520x1200<=60, 1320x1040<=60; Chip Scale Speckle IR 1280x800<=30, COLOR 1280x800<=30; Sensor Binned Speckle IR 960x600<=60 (capped at 30 in fps_cap for Wi-Fi headroom), COLOR 1280x800<=60. Overrides ir_synth_min_fw.RLE=0."
+    },
+
+    "0x0C05": {
+      "name": "Sermoon X1",
+      "status": "unverified",
+      "interfaces": {"ir_l": [0, 0], "ir_r": [0, 1], "color": 2},
+      "fc1_order": ["ir_l", "ir_r", "color"],
+      "advertise": {"ir": ["GREY", "MJPG"], "color": ["MJPG"], "depth": []},
+      "ir_synth": ["MJPG", "RLE"],
+      "ir_pre_stream_props": [],
+      "ir_jpeg_quality": 90,
+      "imu": {"hid_interface": 4},
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross", "single"], "fov": ["normal", "wide"]},
+      "notes": "Dual-VS IR on VC 0 ([0,0] left, [0,1] right), RGB on VC 2, HID IMU on interface 4. Skips 0x70/0x12 pre-stream writes, uses IR JPEG q90, and advertises native MJPG alongside Y8 for fast/wide laser modes."
+    },
+    "0x0C06": {
+      "inherit": "0x0C05",
+      "name": "Sermoon S1",
+      "advertise": {"ir": ["GREY"]},
+      "interfaces": {"ir_l": [0, 0], "ir_r": [0, 0], "color": 2},
+      "ir_camera_tag": {"ir_l": "0xA2", "ir_r": "0xA3"},
+      "pts_timestamps": true,
+      "ir_light_types": {"0xC2": 5, "0xC3": 2, "0xC4": 1, "0xC5": 3, "0xC6": 4, "0xC7": 6, "0xC8": 7},
+      "ir_pre_stream_props": [[18, 0]],
+      "ir_orientation": {"rotate_180": ["ir_l"], "no_rotate_modes": ["Speckle Large Range Scan", "Factory Calibration Speckle"]},
+      "ir_jpeg_quality": 98,
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross", "single"], "fov": ["normal", "wide"]},
+      "notes": "Preliminary profile (fw 1.1.2). Interleaved stereo IR on VC 0 VS 0 (GREY up to 1600x1200@90): UVC SCR byte 0 tags the camera (0xA2 left, 0xA3 right) and SCR byte 1 tags the light type (0xC2..0xC8); ir_l and ir_r share one capture (SharedIrCapture). Left IR requires 180-degree rotation over the network except in Speckle Large Range Scan and Factory Calibration Speckle, with unmirrored frames and 0x12=0 pre-stream state. UVC PTS shares one 1 us clock across IR and color (pts_timestamps=true keeps frames within the desktop sync window). Synthesizes MJPG and RLE copies from Y8 IR."
+    },
+    "0x0C0B": {
+      "inherit": "0x0C05",
+      "name": "Creality Pika",
+      "status": "unsupported",
+      "advertise": {"ir": ["GREY"]},
+      "ir_synth": ["RLE"],
+      "ir_pre_stream_props": [[112, 1], [18, 1]],
+      "ir_jpeg_quality": 98,
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel"]},
+      "notes": "Unsupported: self-contained wireless scanner that connects directly over its own Wi-Fi mode rather than through a USB Scan Bridge."
+    },
+    "0x0C10": {
+      "inherit": "0x0C0B",
+      "name": "Elegoo M1 Ultra",
+      "status": "unsupported",
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross", "single"], "fov": ["normal", "wide"]},
+      "notes": "Unsupported: standalone all-in-one wireless scanner; listed only so the app identifies the USB PID."
+    },
+    "0x0C08": {
+      "inherit": "0x0C05",
+      "name": "Sermoon P1",
+      "status": "unsupported",
+      "ir_synth": [],
+      "ir_jpeg_quality": 98,
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["high"], "light_type": ["parallel", "cross", "single"], "fov": ["normal", "wide"]},
+      "notes": "Unsupported: standalone wireless scanner that connects over its own network mode rather than through a USB Scan Bridge."
+    },
+    "0x0C0D": {
+      "inherit": "0x0C08",
+      "name": "Sermoon P1 Lite",
+      "scan_options": {"projection": ["infrared", "blue_light"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big", "human"], "accuracy": ["fast", "high"], "light_type": ["parallel", "cross", "single"], "fov": ["normal", "wide"]},
+      "notes": "Unsupported: standalone wireless scanner (see 0x0C08)."
+    },
+
+    "0x069C": {
+      "name": "CR-Scan Ferret",
+      "status": "unverified",
+      "bridge_fps": 10,
+      "interfaces": {"ir": 2, "ir_l": 2, "ir_r": 0, "depth": 0, "color": 4},
+      "fc1_order": ["ir_l", "ir_r", "color", "ir"],
+      "advertise": {"ir": ["GREY"], "color": ["MJPG"], "depth": []},
+      "ir_synth": ["MJPG"],
+      "imu": {"hid_interface": 6},
+      "scan_options": {"projection": ["infrared"], "scan_mode": ["face", "obj_small", "obj_medium", "obj_big"], "accuracy": ["fast", "high"]},
+      "notes": "Uses the Otter-style USB interface layout (VC 2 IR/IR_L, VC 0 IR_R, VC 4 RGB, HID 6 IMU) with MJPG IR synthesis."
+    },
+    "0x06A1": {
+      "inherit": "0x069C",
+      "name": "CR-Scan Ferret Pro",
+      "status": "verified",
+      "notes": "Verified upstream on fw 1.2.7 over Wi-Fi and Wi-Fi Direct; inherits 0x069C layout (also has its own built-in Wi-Fi handle)."
+    }
+  }
+}

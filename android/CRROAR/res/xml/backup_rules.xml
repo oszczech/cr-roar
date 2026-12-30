@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Android 8-11: exclude credentials, logs, allowlists, crash records, and local prefs from cloud backup. -->
+    <exclude domain="file" path="p2p.json" />
+    <exclude domain="file" path="wifi.json" />
+    <exclude domain="file" path="bridge.jsonl" />
+    <exclude domain="file" path="bridge.1.jsonl" />
+    <exclude domain="file" path="mirror.jsonl" />
+    <exclude domain="file" path="mirror.1.jsonl" />
+    <exclude domain="file" path="allow.json" />
+    <exclude domain="file" path="otter_descriptors.bin" />
+    <exclude domain="file" path="stream_map.bad.json" />
+    <exclude domain="file" path="runs" />
+    <exclude domain="sharedpref" path="bridge.xml" />
+    <exclude domain="sharedpref" path="mirror.xml" />
+    <exclude domain="sharedpref" path="permissions.xml" />
+    <exclude domain="external" path="." />
+</full-backup-content>
